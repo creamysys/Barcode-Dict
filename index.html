@@ -51,13 +51,19 @@ svg{display:block}
 .chip svg{width:16px;height:16px}
 
 /* 목록 */
-.list{padding:2px 16px calc(100px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
-.card{background:var(--sf);border-radius:16px;padding:10px 10px 10px}
-.card-head{display:flex;align-items:center;gap:8px;margin:0 0 8px 6px;min-height:36px}
-.card-head h3{flex:1;margin:0;font-size:17px;font-weight:700;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.list{padding:2px 16px calc(100px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.card{background:var(--sf);border-radius:16px;padding:8px}
+.card-head{display:flex;align-items:center;gap:6px;margin:0 0 6px 6px;min-height:34px}
+.card-head h3{flex:1;margin:0;font-size:17px;font-weight:700;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .tag{flex:none;font-size:12px;font-weight:600;color:var(--sub);background:var(--sf2);padding:4px 8px;border-radius:7px;max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card-head .icon{width:36px;height:36px}
-.code{background:#fff;border-radius:12px;padding:14px 0 10px;display:flex;flex-direction:column;align-items:center;gap:6px;overflow:hidden;cursor:pointer}
+.card-head .icon{width:34px;height:34px}
+.card-head .scanbtn{color:var(--ac)}
+.stepper{display:flex;align-items:center;gap:4px;flex:none}
+.stepper .icon{background:var(--sf2);color:var(--tx);width:38px;height:34px;border-radius:10px}
+.num-v{min-width:46px;text-align:center;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.code{background:#fff;border-radius:12px;padding:10px 0 7px;display:flex;flex-direction:column;align-items:center;gap:4px;overflow:hidden;cursor:pointer}
+.code .none{color:#6b7280;font-size:14px;font-weight:600;padding:16px 14px 13px;text-align:center;line-height:1.45}
+.code .val{font-size:13px}
 .code canvas,.v-panel canvas,.preview canvas{display:block;image-rendering:pixelated;max-width:100%}
 .val{color:#16181d;font-size:14px;font-weight:600;letter-spacing:.02em;word-break:break-all;text-align:center;padding:0 14px;font-variant-numeric:tabular-nums;line-height:1.35}
 .val.secret{cursor:pointer}
@@ -155,6 +161,7 @@ textarea.inp{height:120px;padding:12px 14px;font-size:13px;resize:vertical;line-
 
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#f3f4f6;color:#111;padding:11px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:60;opacity:0;pointer-events:none;transition:opacity .15s;max-width:88vw;width:max-content;text-align:center;line-height:1.45}
 .toast.show{opacity:1}
+.toast.act{pointer-events:auto;cursor:pointer}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -205,8 +212,11 @@ textarea.inp{height:120px;padding:12px 14px;font-size:13px;resize:vertical;line-
       <div class="preview blank" id="edPreview"><canvas id="edCanvas" hidden></canvas><div class="msg" id="edMsg"></div></div>
       <label class="field"><span class="lb">이름</span><input class="inp" id="edName" placeholder="예: 2F ACR 진열 그룹 할당" autocomplete="off"></label>
       <div class="field"><span class="lb">상황 <small style="font-weight:500;opacity:.7">여러 개 고를 수 있어요</small></span><div class="wrap" id="edTabs"></div></div>
-      <div class="field"><span class="lb">형식</span><div class="seg" id="edType"><button data-t="128">Code128</button><button data-t="qr">QR</button></div></div>
-      <div class="trow-t"><span>값 가리기<small>비밀번호처럼 화면에 글자가 보이면 안 될 때</small></span><button class="switch" id="edHide" aria-label="값 가리기"></button></div>
+      <div class="field" id="edTypeField"><span class="lb">형식</span><div class="seg" id="edType"><button data-t="128">Code128</button><button data-t="qr">QR</button></div></div>
+      <p class="hint" id="edRawNote" hidden>원본 설정지를 그대로 옮긴 바코드라 값과 형식은 바꿀 수 없어요.</p>
+      <div class="trow-t" id="edNumRow"><span>수량 (숫자 바꾸기)<small>목록에 − + 버튼이 생겨요</small></span><button class="switch" id="edNum" aria-label="수량"></button></div>
+      <div class="trow-t" id="edLeadRow"><span>앞자리는 상품 스캔으로<small>입고 화면용. 24 → 상품 2번 찍고 바코드 4</small></span><button class="switch" id="edLead" aria-label="앞자리는 상품 스캔으로"></button></div>
+      <div class="trow-t" id="edHideRow"><span>값 가리기<small>비밀번호처럼 화면에 글자가 보이면 안 될 때</small></span><button class="switch" id="edHide" aria-label="값 가리기"></button></div>
     </div>
     <div class="sheet-foot"><button class="btn danger" id="edDelete">삭제</button><button class="btn primary" id="edSave">저장</button></div>
   </div>
@@ -280,7 +290,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 <script>
 (() => {
 'use strict';
-const VERSION = '1.2', BUILD = '2026-12-10', KEY = 'barcode-dict-v1';
+const VERSION = '1.3', BUILD = '2026-12-10', KEY = 'barcode-dict-v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -291,6 +301,7 @@ const ICON = {
   search: P('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
   x: P('<path d="M18 6 6 18M6 6l12 12"/>'),
   plus: P('<path d="M12 5v14M5 12h14"/>'),
+  minus: P('<path d="M5 12h14"/>'),
   edit: P('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
   gear: P('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>'),
   up: P('<path d="m18 15-6-6-6 6"/>'),
@@ -304,32 +315,54 @@ const ICON = {
 
 /* ── 저장 ── */
 /* 탭 = 상황. 그 상황에 필요한 바코드를 모아 보여줌 */
-const SITUATIONS = ['ACR 입고', '문제처리', '재고조사', '로그인'];
-function seed() {
-  const tabs = SITUATIONS.map(name => ({id: uid(), name}));
-  const acr = tabs[0];
-  const mk = (name, value, tab) => ({id: uid(), name, value, type: '128', tabs: [tab], hide: false, created: Date.now()});
-  return {v: 2, tabs, items: [
-    mk('2F ACR 진열 그룹 할당', 'CAOG-INC4-GKP-PUT-2', acr.id),
-    mk('4F ACR 진열 그룹 할당', 'CAOG-INC4-GKP-PUT-1', acr.id),
-    mk('ACR 오류 바코드', '14-ACRC3-1-1', acr.id)
-  ], set: {}, cur: 'all'};
-}
+const SITUATIONS = ['ACR 입고', '문제처리', '재고조사', '로그인', '스캐너'];
+/* 원본 설정지를 그대로 옮긴 바코드 (Aztec·DataMatrix·Zebra 설정용 Code128). 값으로 다시 만들면 달라질 수 있어 모듈 그대로 보관
+   q_on/q_off: Honeywell Q 바코드 켜기·끄기 (옛 'Q 바코드 설정' 앱)
+   z_b1~b4: Zebra 스캐너 복구 4단계 (옛 '스캐너 복구 바코드' 앱) */
+const RAW = {"q_on":{"w":67,"h":67,"q":2,"rows":["0001011111101110001110101001010110010011100010010001001100110001001","0101010101010101010101010101010101010101010101010101010101010101010","0000001100010110001111011111011100110011111111000000011100111010000","0101001111110111111101100111001111101100111110100111101110101001011","0001100110110011001110110011111010110010011110000011000001110010100","0101001110011011111011110111010101011101111101111111101110111000010","0000111010110001101100100001000010111000110000110010100100000011000","0101001100011000010111101100001011110010100001111111101111100111010","0000101101011111101101101001100000111010000010011011100110001110000","0110010000101011010011111111010101100101101000011101100000011101110","0001011111000110101101111101001100100101110100000001100111111100000","1110010100100001111111101110110011110110101101110100001110101100010","1000010100001110001110000100111000001001011110110001000011010011000","1100110101111111110100100110000011000111011001100100111010111110010","1000011011011101100010010110000000100010000000100000101100010000000","1111011100110010011111101100101011011000110001111111111011001010010","1001110100111000000101101000111010100010110100101000000011100110000","0101010101010101010101010101010101010101010101010101010101010101010","1011100110110101100010110101110100010001011101000000100110110111000","1111000111111110110010110000111111000001010111000100101111110100110","1000111000011111101111001110101110000011000100010011111110111000001","1100111100111101111000011010011001111010010110001100011010111011111","0001111100010011101110100010000000111111100001100011110111100011101","1111010011000100110000110010010101001011011111111110110111110110011","1010101110010101100000010110001110100000101011011001110111101100000","1101001110011000111001001001010101001101000111111100011100000010110","1001110001110011100100010011010110000110101000111001010000111110000","0111110001101000011110111111111111111111111100001100010010111111010","1000111110101100001111100111000000000001101100000010101101001011000","0100010111011110110101011101011111111101100010101100001101100111010","1001010110110111100011000111010000000101111010101001111011011101100","0100010111110000111001110011010111110101000111000110100001111101010","0010101101101111001110101111010100010101111001100011000111110111000","0101010101010101010101010101010101010101010101010101010101010101010","1010110001011110101000101111010100010101111110010000001100111001000","0111111000010100111001111011010111110101101101110110101111000000010","0001001110110111101111111101010000000101101001011000010010110111000","0111010011110111011000110111011111111101110101100110011100001110010","1011110110010110001110110011000000000001101100101001010001100110000","1111111110011110011101000001111111111111100100011100000111011000010","0000001000111100100111101000000100000100001110001000001100100111001","1101111011110101110010000100111011001110100001011111100011111111110","0000001101000010101110000111111100100101011110100011101011001010001","0101010011011111010001100001010101010010011100110101010110110010110","0001000111100101101001111110001000001000101011010011110111100111001","0100101111001101011100111011101111100100101101010110001110101100010","0011101001001010101111111111011100010011111101101001111101001100101","0100000000010001110101010000111111110001101101011101100101110100111","0001000111011001100000101110100110001000100010001001000010110000101","0101010101010101010101010101010101010101010101010101010101010101010","0001101100101111000110000010110100000110001110100000010111110111100","0100111001001100010101101011101111001101000000010110101111100100010","1011101110011010101010000111100100000001111101100000000011111100001","1111111111110011111100111111011101110011111011010110100001110100010","1010010110100010001011001111011110101110010001001010010111000111001","1110110011100011110011100100010011100000101101001111001110101010011","1010100101001111100000011100100000111111011111101000111110000000101","1101011011010110110000010000000011111011011101100110100110000011110","1011011111001010101101111011111000101110110010011011110101010010000","1110011111001100111000111001100001100110011100001111001111100100010","1010000100100111001101010111101100111100011100000010010110011100000","1110010111101100110001101011010101111110110001111111101111000100010","0011111101101110001011010111110000010101000111001011101100011110000","0100111010001111010000011001111011110000111101000101100101001100010","1011100000000011000100000011100000000000010000100011101100111101000","0101010101010101010101010101010101010101010101010101010101010101010","0001100100000111100000000101101100000000000000000000010100111100000"]},"q_off":{"w":75,"h":75,"q":2,"rows":["001000111110001111001011100001101101101011111000011110100100100111100010111","001101011100001001100111110001101011010001101000101011001100100111111111110","001000111111001011011000010111011101001010010111100110110001110111011010011","000001111101001100010100100110011110111100111110100111100100010010001110000","001000000100111111011011101111001110100101011001111100010000111010011001000","010101010101010101010101010101010101010101010101010101010101010101010101010","000010011110011100000010110111001110000111001001110100000000010110011010001","011111101100110010100100100110010101010100110010100101111001111001101111001","000010101110111111111010100111001111101100111010111110111110111101111010000","110111100110100111101101011011101111110110101101110001000111110011101101100","101100010100100011110000000001100001100000011000111010000011111010100011001","101111110110000111110100011110010111111011100011110101101010101011101111010","101110110010100111110001000111011101000101001011100100101000010101110001010","111011111101111111010111100100000101010110100100111011001110111011111110111","100010010100010111001011010110011011100111110110000100000100010110001011111","110101000111100001000111100001001010011001000101001111110000111100101100010","111110100011101010010010001010000000001100011000101110100010111111001010011","101001010011011010000100011000010001111111110001000111110110010111101111111","100000011000011100110010110011100001001010010001010010001100101111010011110","001001111001101010110111011001011110111111000001010001000101011101110111110","111110010111100100011011000101111110100101111010010100100110110100100010100","010101010101010101010101010101010101010101010101010101010101010101010101010","111100001100001111001001111001111100101000111110011010000101010110101000100","100111101001101111011111111100110100011101000000100111101110011111100110000","100100111010100010101000110111111100001001110110110000100010101010001010010","010101111001101000001110011001000111011110010101000001101000001101111110000","101100001011111110000011100100111110000000111000100000011111001010110000001","000101101111100111100100011110100111111101011011010101010011111100100111011","101110010010111011111000110111100011101000000001111100110000111110111011000","001101101101011100110101010100111010110000010100000101011010000010100101101","010010001010111000111011001000110110100010101100010000110100010011100011011","110001000111100010011110111001111111111111111010111101001000111101001111110","011100010110111110010010101111110000000000010100001110010001101110111010001","001111110011001110101110100010010111111111010110011001000010001110111101110","011100111111010001011000101101110100000001010110101110010001100000011001001","110001100111110010101111011110110101111101011011110111010001001111010101010","111000111011100010011001001010110101000101011100000110000100010011000011110","010101010101010101010101010101010101010101010101010101010101010101010101010","000000001101111000001000110011110101000101010110010110110011001111001010000","101101010000001010000110010010010101111101010001100111111010001100001110100","000010111000000101011011001100010100000001011011001110101100110111111010100","000001011001100011101110011010110111111111010110010101001000100110010101100","000110101110101011100010011011110000000000010001000010111101010011010000110","001011111000111011001111000101011111111111111100111011100110100111010100000","011010010111010110000010011101001101101010000010011000101100011000111001000","001111111101111110101100010000001000010101001001010111001100111101111111100","001100110111101111011000111110000101001011111011010010011110001110100001100","001001111110011010001110111010000101010100010110001001011001011011110110000","000000000100000011100011001111000000001000101000100000100011111100010010100","110111111001111001110101011000000011110100001111001101101100110100111101100","111110011011111110001010000011111011101010100101100010010001100111110011111","111011111101111110011110000101100101011001011101110001011100111111001110000","111110110001000111011001010100111000100111100100111110001110000111011010111","010101010101010101010101010101010101010101010101010101010101010101010101010","111110000100000000101001001001111110001001110010100010011110001001110011011","100001101101101001000111001000101011010101011000110111011010000001110100110","110000111111100111101000001010000011101001101010010000111100001000100011110","110111011111001101000101000000010000010010010110101011010011100000101100100","110000011001101010001001110100001000101000010101111000111111101100110010110","111101010111001000000111110000100011011111011100111101100100010000100111000","011110000111101110011011010111001001100101111110010100100101111101111011100","001111100110101111001110011100000011111011010101011011100010110010000101000","011000100010110100101000000011001010000011000010011000101110110011011000000","010001010110111001001110111101110011110111101111110101100110101110110110100","111010111100001000111011011110000111100011001101111100010101000110001011100","111011011101001000100110011011001001110011100100011101101011101101011111100","000100110011010101101011011010101010001100100100110010001100010011110001100","000011011001110111110101111101101111011100110011101001010100010111111101110","101100101011000010010010010111000111100110011111000010100010100011011000000","010101010101010101010101010101010101010101010101010101010101010101010101010","001000111011010000111000111001000011101001000101010010110011101000111000011","001011110111111001110110001111000001110001001111110001000110001011100100111","001110110101011001000000101111011011000000110101001110000100000111100010010","000111001000000111100100010000100001010010010010000101000101001110010111010","001110100000001011000000000000000000000010001010000000000000001111000000000"]},"z_b1":{"w":68,"h":1,"q":10,"rows":["11010010000101111000101110010110011001110010111101000101100011101011"]},"z_b2":{"w":48,"h":48,"q":2,"rows":["101010101010101010101010101010101010101010101010","111010110001011000101101111110110011011001110011","110000110011010010110010101111001001101001100110","111010000011001001011001110110110100011100101101","111001110000101100010010111001001010100010000100","100000010101101000110001100001001000101100110001","110101000101101100101010111010000000010101000110","101110010110010101101001110111001011011001101111","111011011010110101100110111000010110000001100100","101101101000110110001001110100000110100000011011","100000011110001011001000111001101100000001111100","100000100101100101110001101101001100101010101001","110010110010001011110100100000111010001001001100","100110100001111111101001101010010010110111001101","110110110010110000111110100000001001111001011110","111001010110101001110111110101111100000101001101","101011110111000100100100110111111001011000110110","100011111011010101010101111001100011011100000101","111000101000101000010000101011101101001011000000","110101101101110011100101101110100000001111101001","111001010001100000001110100000001001001010100110","110100111010110011101011111111001010111010110001","111100110111011111101000100111111011000100101110","111111111111111111111111111111111111111111111111","101010101010101010101010101010101010101010101010","111001100110101101100011100001101000110010110011","110100110110010000011010100100111110011011001100","100101001001110110111001101010111010010110110011","111100101100100111101010101000100101001000100000","111100100001111010100011110101111110011101000001","100101010000000000010000110101000010010101111010","100101100100010101000001111010001110111101010011","110111111111100110010010111110101000111000001110","110111101000000101010001101001111111101011111011","111111000001001000000010101000100001101000110100","100100000100001101100011101000110010001011101111","110011111011000011010000101101001111010111110100","110101100111110010010101101010011001010000000011","100101101101001010111100111100010110001010110000","100110101000010011101001110101100111101000001001","110000010010111110011000101000010001001100011110","101011101100010011000101111000011010111010101011","111011101011001101110100101001110000000101101110","110000000101100100010011100011000101000000000101","101011001001101010000100111001111110110110011000","101111010111100010010101100010100101111001101001","100111110100001011001100101101010001101011000010","111111111111111111111111111111111111111111111111"]},"z_b3":{"w":112,"h":1,"q":10,"rows":["1101001000010111100010101110001101001110110011001011100100111001101100111010010011101100111010011001100011101011"]},"z_b4":{"w":189,"h":1,"q":10,"rows":["110100100001011110001011101110110100011000101000110001010001100010100011000101000110001010001100010100011000101000110001010001100010100011000101000110001010001100010110111000101100011101011"]}};
 /* 바코드 하나가 여러 상황에 들어갈 수 있음: item.tabs = [상황 id…] (예전 item.tab 하나도 읽음) */
 const tabsOf = i => Array.isArray(i.tabs) ? i.tabs : (i.tab ? [i.tab] : []);
-/* v1(폴더식 기본 탭 ACR·노트북) → v2(상황 탭). 사용자가 넣은 바코드는 건드리지 않음 */
+const mkItem = (name, value, tab, more = {}) => ({id: uid(), name, value, type: '128', tabs: [tab], hide: false, created: Date.now(), ...more});
+const scannerItems = tab => [
+  ['Q 바코드 켜기', 'Honeywell · Q 바코드 읽기 활성화', 'q_on'],
+  ['Q 바코드 끄기', 'Honeywell · Q 바코드 읽기 비활성화', 'q_off'],
+  ['Zebra 복구 ① 공장 초기화', 'Set Factory Defaults', 'z_b1'],
+  ['Zebra 복구 ② 설정', 'DataMatrix 설정', 'z_b2'],
+  ['Zebra 복구 ③ 설정', '#790 PARAM_TRIGGER_EVENT = 0', 'z_b3'],
+  ['Zebra 복구 ④ 연결 해제', 'Unpairing', 'z_b4']
+].map(([name, cap, raw]) => mkItem(name, cap, tab, {type: 'raw', raw}));
+const auditItems = tab => [mkItem('상품', '', tab), mkItem('기본 수량', '24', tab, {num: true, lead: true})];
+function seed() {
+  const tabs = SITUATIONS.map(name => ({id: uid(), name}));
+  const id = n => tabs.find(t => t.name === n).id;
+  return {v: 3, tabs, items: [
+    mkItem('2F ACR 진열 그룹 할당', 'CAOG-INC4-GKP-PUT-2', id('ACR 입고')),
+    mkItem('4F ACR 진열 그룹 할당', 'CAOG-INC4-GKP-PUT-1', id('ACR 입고')),
+    mkItem('ACR 오류 바코드', '14-ACRC3-1-1', id('ACR 입고')),
+    ...auditItems(id('재고조사')),
+    ...scannerItems(id('스캐너'))
+  ], set: {}, cur: 'all'};
+}
+/* 저장된 데이터 옮기기. 사용자가 넣은 바코드는 건드리지 않음
+   v1(폴더식 기본 탭 ACR·노트북) → v2(상황 탭) → v3(스캐너 상황 + 재고조사 기본 바코드) */
 function migrate(d) {
-  if ((d.v || 1) >= 2) return d;
-  const acr = d.tabs.find(t => t.name === 'ACR');
-  if (acr) acr.name = 'ACR 입고';
-  const nb = d.tabs.find(t => t.name === '노트북');
-  if (nb && !d.items.some(i => tabsOf(i).includes(nb.id))) d.tabs = d.tabs.filter(t => t !== nb);
-  const have = new Set(d.tabs.map(t => t.name));
-  const add = SITUATIONS.filter(n => !have.has(n)).map(name => ({id: uid(), name}));
-  // 상황 탭 순서대로 앞에, 그 밖의 탭은 뒤에
-  const all = [...d.tabs, ...add];
-  d.tabs = [...SITUATIONS.map(n => all.find(t => t.name === n)), ...all.filter(t => !SITUATIONS.includes(t.name))];
-  d.v = 2;
+  const v = d.v || 1;
+  if (v < 2) {
+    const acr = d.tabs.find(t => t.name === 'ACR');
+    if (acr) acr.name = 'ACR 입고';
+    const nb = d.tabs.find(t => t.name === '노트북');
+    if (nb && !d.items.some(i => tabsOf(i).includes(nb.id))) d.tabs = d.tabs.filter(t => t !== nb);
+  }
+  if (v < 3) {
+    const have = new Set(d.tabs.map(t => t.name));
+    const all = [...d.tabs, ...SITUATIONS.filter(n => !have.has(n)).map(name => ({id: uid(), name}))];
+    // 기본 상황 순서대로 앞에, 직접 만든 상황은 뒤에
+    d.tabs = [...SITUATIONS.map(n => all.find(t => t.name === n)), ...all.filter(t => !SITUATIONS.includes(t.name))];
+    const id = n => d.tabs.find(t => t.name === n).id;
+    if (!d.items.some(i => i.type === 'raw')) d.items.push(...scannerItems(id('스캐너')));
+    if (!d.items.some(i => tabsOf(i).includes(id('재고조사')))) d.items.push(...auditItems(id('재고조사')));
+    d.v = 3;
+  }
   return d;
 }
 function normalize(d) {
@@ -425,10 +458,50 @@ function paint(cv, value, type, maxW, maxH) {
   return true;
 }
 const effType = it => (it.type === '128' && c128Values(it.value)) ? '128' : 'qr';
+/* 원본 모듈 그대로 그리기. 1D(h=1)는 세로로 늘리고, 2D는 정사각 */
+function paintRaw(cv, r, maxW, maxH) {
+  const dpr = window.devicePixelRatio || 1, ctx = cv.getContext('2d'), q = r.q;
+  const tw = r.w + q * 2, th = r.h > 1 ? r.h + q * 2 : 0;
+  const m = Math.max(1, Math.floor((r.h > 1 ? Math.min(maxW, maxH) : maxW) * dpr / (r.h > 1 ? Math.max(tw, th) : tw)));
+  const W = tw * m, H = r.h > 1 ? th * m : Math.max(1, Math.round(maxH * dpr));
+  cv.width = W; cv.height = H; cv.style.width = W / dpr + 'px'; cv.style.height = H / dpr + 'px';
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#000';
+  r.rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      if (row[x] !== '1') { x++; continue; }
+      let j = x; while (j < row.length && row[j] === '1') j++;
+      if (r.h > 1) ctx.fillRect((q + x) * m, (q + y) * m, (j - x) * m, m); else ctx.fillRect((q + x) * m, 0, (j - x) * m, H);
+      x = j;
+    }
+  });
+}
+/* 항목이 실제로 보여줄 코드. 수량+앞자리: 24 → 상품 2번 찍고 바코드 "4" (입고 화면은 상품을 찍을 때마다 수량이 1씩 오름) */
+function codeOf(it) {
+  if (it.type === 'raw') return RAW[it.raw] ? {kind: 'raw', r: RAW[it.raw]} : {kind: 'none', msg: '이 바코드를 그릴 수 없어요'};
+  if (it.num) {
+    const n = String(it.value);
+    if (!it.lead) return {kind: '128', value: n, note: ''};
+    if (n === '0') return {kind: 'none', msg: '0은 이 방식으로 넣을 수 없어요'};
+    if (n.length === 1) return {kind: 'none', msg: `상품만 ${n}번 찍으면 끝`};
+    return {kind: '128', value: n.slice(1), note: `상품 ${n[0]}번 찍고 → ${n.slice(1)}`};
+  }
+  if (!it.value) return {kind: 'none', msg: '스캔 아이콘을 눌러 바코드를 넣어 주세요'};
+  return {kind: effType(it), value: it.value};
+}
+function drawSmall(cv, it, w) {
+  const c = codeOf(it);
+  if (c.kind === 'raw') c.r.h > 1 ? paintRaw(cv, c.r, 104, 104) : paintRaw(cv, c.r, w, 44);
+  else if (c.kind === 'qr') paint(cv, c.value, 'qr', 104, 104);
+  else if (c.kind === '128') paint(cv, c.value, '128', w, 44);
+}
 
 /* ── 알림·소리 ── */
 let toastT = 0;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg, onTap) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show'); t.classList.toggle('act', !!onTap);
+  t.onclick = onTap ? () => { t.classList.remove('show', 'act'); t.onclick = null; onTap(); } : null;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('show', 'act'); t.onclick = null; }, onTap ? 4500 : 2200);
+}
 let actx = null;
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
 function beep() {
@@ -521,24 +594,38 @@ function renderList() {
   const showTag = db.cur === 'all' || query.trim();
   el.innerHTML = items.map(i => {
     const tn = showTag && i.tabs.length ? tabName(i.tabs[0]) + (i.tabs.length > 1 ? ` 외 ${i.tabs.length - 1}` : '') : '';
+    const c = codeOf(i);
+    // 수량은 − 숫자 +, 값으로 만든 바코드는 스캔해서 바꾸기 (원본 바코드는 바꿀 수 없음)
+    const tool = i.num
+      ? `<div class="stepper"><button class="icon" data-step="-1" data-id="${i.id}" aria-label="1 줄이기">${ICON.minus}</button><b class="num-v">${esc(i.value)}</b><button class="icon" data-step="1" data-id="${i.id}" aria-label="1 늘리기">${ICON.plus}</button></div>`
+      : (i.type !== 'raw' ? `<button class="icon scanbtn" data-rescan="${i.id}" aria-label="스캔해서 바꾸기">${ICON.scan}</button>` : '');
+    const body = c.kind === 'none' ? `<div class="none">${esc(c.msg)}</div>`
+      : `<canvas></canvas>${i.num ? (c.note ? `<div class="val">${esc(c.note)}</div>` : '') : valHTML(i)}`;
     return `<article class="card" data-id="${i.id}">
-      <div class="card-head"><h3>${esc(i.name || '이름 없음')}</h3>${tn ? `<span class="tag">${esc(tn)}</span>` : ''}<button class="icon" data-edit="${i.id}" aria-label="고치기">${ICON.edit}</button></div>
-      <div class="code" data-view="${i.id}"><canvas></canvas>${valHTML(i)}</div></article>`;
+      <div class="card-head"><h3>${esc(i.name || '이름 없음')}</h3>${tn && !i.num ? `<span class="tag">${esc(tn)}</span>` : ''}${tool}<button class="icon" data-edit="${i.id}" aria-label="고치기">${ICON.edit}</button></div>
+      <div class="code" data-view="${i.id}">${body}</div></article>`;
   }).join('');
   paintList();
 }
 function paintList() {
   $('#list').querySelectorAll('.card').forEach(card => {
     const it = itemById(card.dataset.id), box = card.querySelector('.code'), cv = box.querySelector('canvas');
-    const w = box.clientWidth;
-    if (effType(it) === 'qr') paint(cv, it.value, 'qr', 150, 150); else paint(cv, it.value, '128', w, 72);
+    if (cv) drawSmall(cv, it, box.clientWidth);
   });
 }
 function renderAll() { renderTabs(); renderList(); }
+function stepNum(id, d) {
+  const it = itemById(id); if (!it) return;
+  const n = Math.max(0, (parseInt(it.value, 10) || 0) + d);
+  if (String(n) === it.value) { buzz(30); return; }
+  it.value = String(n); save(); buzz(8); renderList();
+}
 
 $('#list').addEventListener('click', e => {
   const r = e.target.closest('[data-reveal]');
   if (r) { const id = r.dataset.reveal; revealed.has(id) ? revealed.delete(id) : revealed.add(id); r.outerHTML = valHTML(itemById(id)); return; }
+  const st = e.target.closest('[data-step]'); if (st) { stepNum(st.dataset.id, +st.dataset.step); return; }
+  const rs = e.target.closest('[data-rescan]'); if (rs) { openScanner(rs.dataset.rescan); return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { openEditor(ed.dataset.edit); return; }
   const v = e.target.closest('[data-view]'); if (v) openViewer(v.dataset.view);
 });
@@ -600,14 +687,21 @@ function renderViewer() {
   const it = vList[vIdx]; if (!it) return;
   $('#vName').textContent = it.name || '이름 없음';
   $('#vTab').textContent = it.tabs.map(tabName).join(' · ') || ' ';
-  const can128 = !!c128Values(it.value), t = vType || effType(it);
+  const c = codeOf(it), cv = $('#vCanvas');
+  const pick = (c.kind === '128' || c.kind === 'qr') && !it.num;   // 형식을 골라 볼 수 있는 건 값으로 만든 바코드만
+  const t = pick ? (vType || c.kind) : c.kind, can128 = pick && !!c128Values(it.value);
+  $('#vType').style.visibility = pick ? '' : 'hidden';
   $('#vType').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.disabled = b.dataset.t === '128' && !can128; });
   $('#vPos').textContent = `${vIdx + 1} / ${vList.length}`;
   $('#vPrev').disabled = vIdx === 0; $('#vNext').disabled = vIdx === vList.length - 1;
-  const stage = $('#vStage'), W = stage.clientWidth - 24, H = stage.clientHeight;
-  if (t === 'qr') { const s = Math.min(W - 56, H - 130); paint($('#vCanvas'), it.value, 'qr', s, s); }
-  else paint($('#vCanvas'), it.value, '128', W, Math.min(Math.max(H * 0.36, 120), 240));
-  $('#vVal').outerHTML = valHTML(it, ' id="vVal"');
+  const stage = $('#vStage'), W = stage.clientWidth - 24, H = stage.clientHeight, S = Math.min(W - 56, H - 130), BH = Math.min(Math.max(H * 0.36, 120), 240);
+  cv.hidden = c.kind === 'none';
+  if (c.kind === 'raw') c.r.h > 1 ? paintRaw(cv, c.r, S, S) : paintRaw(cv, c.r, W, BH);
+  else if (t === 'qr') paint(cv, c.value, 'qr', S, S);
+  else if (t === '128') paint(cv, c.value, '128', W, BH);
+  if (c.kind === 'none') $('#vVal').outerHTML = `<div class="val" id="vVal">${esc(c.msg)}</div>`;
+  else if (it.num) $('#vVal').outerHTML = `<div class="val" id="vVal">${esc('수량 ' + it.value + (c.note ? ' · ' + c.note : ''))}</div>`;
+  else $('#vVal').outerHTML = valHTML(it, ' id="vVal"');
 }
 function stepViewer(d) { const k = vIdx + d; if (k < 0 || k >= vList.length) return; vIdx = k; vType = null; renderViewer(); buzz(8); }
 $('#vPrev').onclick = () => stepViewer(-1);
@@ -623,15 +717,25 @@ swipe($('#vStage'), stepViewer);
 let ed = null;
 function openEditor(id) {
   const it = id ? itemById(id) : null;
-  ed = it ? {...it} : {id: null, name: '', value: '', type: db.set.defType, tabs: db.cur !== 'all' ? [db.cur] : [], hide: false};
+  ed = it ? {...it} : {id: null, name: '', value: '', type: db.set.defType, tabs: db.cur !== 'all' ? [db.cur] : [], hide: false, num: false, lead: true};
   $('#edTitle').textContent = it ? '바코드 고치기' : '바코드 등록';
   $('#edValue').value = ed.value; $('#edName').value = ed.name;
   $('#edDelete').hidden = !it;
   $('#edHide').classList.toggle('on', !!ed.hide);
-  renderEdTabs(); renderEdType();
+  renderEdTabs(); renderEdType(); renderEdMode();
   openLayer($('#editor'));
   requestAnimationFrame(paintEdPreview);
 }
+function renderEdMode() {
+  const raw = ed.type === 'raw', v = $('#edValue');
+  v.disabled = raw; $('#edScan').hidden = raw || ed.num; $('#edRawNote').hidden = !raw;
+  $('#edTypeField').hidden = raw || ed.num; $('#edNumRow').hidden = raw; $('#edLeadRow').hidden = raw || !ed.num; $('#edHideRow').hidden = raw || ed.num;
+  $('#edNum').classList.toggle('on', !!ed.num); $('#edLead').classList.toggle('on', !!ed.lead);
+  v.inputMode = ed.num ? 'numeric' : 'text';
+  v.placeholder = ed.num ? '숫자 (예: 24)' : '스캔하거나 직접 입력';
+}
+$('#edNum').onclick = () => { ed.num = !ed.num; if (ed.num) ed.hide = false; renderEdMode(); paintEdPreview(); };
+$('#edLead').onclick = () => { ed.lead = !ed.lead; renderEdMode(); paintEdPreview(); };
 function renderEdType() { $('#edType').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === ed.type)); }
 function renderEdTabs() {
   $('#edTabs').innerHTML =
@@ -641,6 +745,14 @@ function renderEdTabs() {
 function paintEdPreview() {
   if (!ed) return;
   const v = $('#edValue').value.trim(), cv = $('#edCanvas'), msg = $('#edMsg'), box = $('#edPreview');
+  if (ed.type === 'raw') { box.classList.remove('blank'); cv.hidden = false; msg.textContent = ''; const r = RAW[ed.raw]; if (r) r.h > 1 ? paintRaw(cv, r, 120, 120) : paintRaw(cv, r, box.clientWidth, 56); return; }
+  if (ed.num && v) {
+    box.classList.remove('blank');
+    if (!/^\d+$/.test(v)) { cv.hidden = true; msg.textContent = '수량은 숫자만 넣어 주세요'; return; }
+    const c = codeOf({...ed, value: String(parseInt(v, 10))});
+    if (c.kind === 'none') { cv.hidden = true; msg.textContent = c.msg; return; }
+    cv.hidden = false; msg.textContent = c.note; paint(cv, c.value, '128', box.clientWidth, 56); return;
+  }
   if (!v) { box.classList.add('blank'); cv.hidden = true; msg.textContent = '값을 넣으면 여기에 미리 보여요'; return; }
   box.classList.remove('blank');
   if (ed.type === '128' && !c128Values(v)) { cv.hidden = true; msg.textContent = 'Code128엔 한글 같은 문자를 넣을 수 없어요. QR로 바꿔 주세요.'; return; }
@@ -667,12 +779,16 @@ $('#edTabs').addEventListener('click', e => {
   inp.addEventListener('blur', commit);
 });
 $('#edSave').onclick = () => {
-  const value = $('#edValue').value.trim();
-  if (!value) { toast('값을 넣어 주세요'); $('#edValue').focus(); return; }
+  const raw = ed.type === 'raw';
+  let value = raw ? ed.value : $('#edValue').value.trim();
+  if (ed.num) {
+    if (!/^\d+$/.test(value)) { toast('수량은 숫자만 넣어 주세요'); $('#edValue').focus(); return; }
+    value = String(parseInt(value, 10)); ed.type = '128'; ed.hide = false;
+  } else if (!value && !raw && !ed.id) { toast('값을 넣어 주세요'); $('#edValue').focus(); return; }
   ed.value = value;
   ed.name = $('#edName').value.trim() || (ed.hide ? '' : (value.length > 30 ? value.slice(0, 30) + '…' : value));
-  if (ed.type === '128' && !c128Values(value)) { ed.type = 'qr'; }
-  const dup = db.items.find(x => x.value === value && x.id !== ed.id);
+  if (!raw && !ed.num && value && ed.type === '128' && !c128Values(value)) { ed.type = 'qr'; }
+  const dup = !raw && !ed.num && value && db.items.find(x => x.value === value && x.id !== ed.id && x.type !== 'raw' && !x.num);
   ed.tabs = db.tabs.map(t => t.id).filter(id => ed.tabs.includes(id));  // 상황 순서대로
   if (ed.id) { const k = db.items.findIndex(x => x.id === ed.id); db.items[k] = {...db.items[k], ...ed}; }
   else db.items.push({...ed, id: uid(), created: Date.now()});
@@ -699,7 +815,9 @@ async function getDetector() {
 }
 function scanMsg(t) { const m = $('#scanMsg'); m.textContent = t; m.hidden = !t; }
 function dbg(t) { const d = $('#scanDbg'); d.hidden = !db.set.debug; if (db.set.debug) d.textContent = t; }
-async function openScanner() {
+let scanTarget = null;   // 카드 스캔 아이콘으로 열면 그 바코드 id, 등록 화면에서 열면 null
+async function openScanner(target) {
+  scanTarget = typeof target === 'string' ? target : null;
   unlockAudio();
   openLayer($('#scanner')); scanMsg(''); dbg('카메라 여는 중…');
   startCamera();
@@ -752,6 +870,14 @@ async function loop() {
 function stopStream() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } const v = $('#scanVideo'); v.srcObject = null; }
 function stopScan() { scanning = false; cancelAnimationFrame(rafId); stopStream(); }
 function applyScan(value, format) {
+  if (scanTarget) {
+    const it = itemById(scanTarget); scanTarget = null; if (!it) return;
+    const prev = {value: it.value, type: it.type};
+    it.value = value; it.type = format === 'qr_code' ? 'qr' : (c128Values(value) ? '128' : 'qr');
+    save(); renderAll();
+    toast(`${it.name || '바코드'} 바꿨어요 · 눌러서 되돌리기`, () => { it.value = prev.value; it.type = prev.type; save(); renderAll(); toast('되돌렸어요'); });
+    return;
+  }
   $('#edValue').value = value;
   ed.type = format === 'qr_code' ? 'qr' : (c128Values(value) ? '128' : 'qr');
   renderEdType(); paintEdPreview();
@@ -783,7 +909,7 @@ $('#photoIn').addEventListener('change', async e => {
     openLayer($('#choiceSheet'));
   } catch (err) { scanMsg('사진을 읽지 못했어요.'); startCamera(); }
 });
-$('#edScan').onclick = openScanner;
+$('#edScan').onclick = () => openScanner(null);
 
 /* ── 탭 관리 ── */
 function openTabs(addNew) {
@@ -864,9 +990,10 @@ function parseBackup(text) {
   if (!d || !Array.isArray(d.items) || !Array.isArray(d.tabs)) throw new Error('형식');
   const tabs = d.tabs.filter(t => t && t.id && t.name).map(t => ({id: String(t.id), name: String(t.name).slice(0, 20)}));
   const ids = new Set(tabs.map(t => t.id));
-  const items = d.items.filter(i => i && typeof i.value === 'string' && i.value).map(i => ({
+  const items = d.items.filter(i => i && typeof i.value === 'string' && (i.value || i.type === 'raw' || i.id)).map(i => ({
     id: String(i.id || uid()), name: String(i.name || ''), value: i.value,
-    type: i.type === 'qr' ? 'qr' : '128', tabs: tabsOf(i).filter(id => ids.has(id)), hide: !!i.hide, created: i.created || Date.now()
+    type: i.type === 'qr' ? 'qr' : i.type === 'raw' ? 'raw' : '128', tabs: tabsOf(i).filter(id => ids.has(id)), hide: !!i.hide, created: i.created || Date.now(),
+    ...(i.num ? {num: true, lead: !!i.lead} : {}), ...(i.type === 'raw' ? {raw: String(i.raw)} : {})
   }));
   return {tabs, items};
 }
