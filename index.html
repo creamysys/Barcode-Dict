@@ -280,7 +280,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 <script>
 (() => {
 'use strict';
-const VERSION = '1.0', BUILD = '2026-12-10', KEY = 'barcode-dict-v1';
+const VERSION = '1.1', BUILD = '2026-12-10', KEY = 'barcode-dict-v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -303,14 +303,32 @@ const ICON = {
 };
 
 /* ── 저장 ── */
+/* 탭 = 상황. 그 상황에 필요한 바코드를 모아 보여줌 */
+const SITUATIONS = ['ACR 입고', '문제처리', '재고조사', '로그인'];
 function seed() {
-  const acr = {id: uid(), name: 'ACR'}, nb = {id: uid(), name: '노트북'};
+  const tabs = SITUATIONS.map(name => ({id: uid(), name}));
+  const acr = tabs[0];
   const mk = (name, value, tab) => ({id: uid(), name, value, type: '128', tab, hide: false, created: Date.now()});
-  return {v: 1, tabs: [acr, nb], items: [
+  return {v: 2, tabs, items: [
     mk('2F ACR 진열 그룹 할당', 'CAOG-INC4-GKP-PUT-2', acr.id),
     mk('4F ACR 진열 그룹 할당', 'CAOG-INC4-GKP-PUT-1', acr.id),
     mk('ACR 오류 바코드', '14-ACRC3-1-1', acr.id)
   ], set: {}, cur: 'all'};
+}
+/* v1(폴더식 기본 탭 ACR·노트북) → v2(상황 탭). 사용자가 넣은 바코드는 건드리지 않음 */
+function migrate(d) {
+  if ((d.v || 1) >= 2) return d;
+  const acr = d.tabs.find(t => t.name === 'ACR');
+  if (acr) acr.name = 'ACR 입고';
+  const nb = d.tabs.find(t => t.name === '노트북');
+  if (nb && !d.items.some(i => i.tab === nb.id)) d.tabs = d.tabs.filter(t => t !== nb);
+  const have = new Set(d.tabs.map(t => t.name));
+  const add = SITUATIONS.filter(n => !have.has(n)).map(name => ({id: uid(), name}));
+  // 상황 탭 순서대로 앞에, 그 밖의 탭은 뒤에
+  const all = [...d.tabs, ...add];
+  d.tabs = [...SITUATIONS.map(n => all.find(t => t.name === n)), ...all.filter(t => !SITUATIONS.includes(t.name))];
+  d.v = 2;
+  return d;
 }
 function normalize(d) {
   d.set = Object.assign({defType: '128', debug: false}, d.set || {});
@@ -321,7 +339,7 @@ function normalize(d) {
 function load() {
   try {
     const s = localStorage.getItem(KEY);
-    if (s) { const d = JSON.parse(s); if (d && Array.isArray(d.items) && Array.isArray(d.tabs)) return normalize(d); }
+    if (s) { const d = JSON.parse(s); if (d && Array.isArray(d.items) && Array.isArray(d.tabs)) return normalize(migrate(d)); }
   } catch (e) {}
   return normalize(seed());
 }
