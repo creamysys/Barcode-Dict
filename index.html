@@ -167,7 +167,7 @@ textarea.inp{height:120px;padding:12px 14px;font-size:13px;resize:vertical;line-
     <button class="icon" id="btnSearch" aria-label="검색"></button>
   </div>
   <nav class="tabs" id="tabs"></nav>
-  <div class="search-note">모든 탭에서 찾아요</div>
+  <div class="search-note">모든 상황에서 찾아요</div>
 </header>
 
 <main class="list" id="list"></main>
@@ -204,7 +204,7 @@ textarea.inp{height:120px;padding:12px 14px;font-size:13px;resize:vertical;line-
       </label>
       <div class="preview blank" id="edPreview"><canvas id="edCanvas" hidden></canvas><div class="msg" id="edMsg"></div></div>
       <label class="field"><span class="lb">이름</span><input class="inp" id="edName" placeholder="예: 2F ACR 진열 그룹 할당" autocomplete="off"></label>
-      <div class="field"><span class="lb">탭</span><div class="wrap" id="edTabs"></div></div>
+      <div class="field"><span class="lb">상황 <small style="font-weight:500;opacity:.7">여러 개 고를 수 있어요</small></span><div class="wrap" id="edTabs"></div></div>
       <div class="field"><span class="lb">형식</span><div class="seg" id="edType"><button data-t="128">Code128</button><button data-t="qr">QR</button></div></div>
       <div class="trow-t"><span>값 가리기<small>비밀번호처럼 화면에 글자가 보이면 안 될 때</small></span><button class="switch" id="edHide" aria-label="값 가리기"></button></div>
     </div>
@@ -234,9 +234,9 @@ textarea.inp{height:120px;padding:12px 14px;font-size:13px;resize:vertical;line-
 <!-- 탭 관리 -->
 <section class="layer sheet" id="tabsSheet">
   <div class="sheet-box">
-    <div class="sheet-head"><h2>탭 관리</h2><button class="icon" data-close aria-label="닫기"></button></div>
+    <div class="sheet-head"><h2>상황 관리</h2><button class="icon" data-close aria-label="닫기"></button></div>
     <div class="sheet-body">
-      <p class="hint">탭을 지우면 그 안의 바코드는 ‘전체’에만 남아요.</p>
+      <p class="hint">상황을 지워도 바코드는 지워지지 않아요. 다른 상황과 ‘전체’에 그대로 남아요.</p>
       <div id="tabRows"></div>
     </div>
     <div class="sheet-foot"><button class="btn primary" id="tabAdd"></button></div>
@@ -249,7 +249,7 @@ textarea.inp{height:120px;padding:12px 14px;font-size:13px;resize:vertical;line-
     <div class="sheet-head"><h2>설정</h2><button class="icon" data-close aria-label="닫기"></button></div>
     <div class="sheet-body">
       <div class="group">
-        <button class="trow-t" id="setTabs" style="width:100%;text-align:left"><span>탭 관리<small>이름 바꾸기 · 순서 · 지우기</small></span><span style="flex:none;color:var(--sub)" id="setTabsArrow"></span></button>
+        <button class="trow-t" id="setTabs" style="width:100%;text-align:left"><span>상황 관리<small>이름 바꾸기 · 순서 · 지우기</small></span><span style="flex:none;color:var(--sub)" id="setTabsArrow"></span></button>
         <div class="trow-t"><span>새 바코드 기본 형식</span><div class="seg" id="setType" style="width:168px"><button data-t="128">Code128</button><button data-t="qr">QR</button></div></div>
         <div class="trow-t"><span>스캔 디버그<small>해상도와 인식 시간을 스캔 화면에 표시</small></span><button class="switch" id="setDebug" aria-label="스캔 디버그"></button></div>
       </div>
@@ -280,7 +280,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 <script>
 (() => {
 'use strict';
-const VERSION = '1.1', BUILD = '2026-12-10', KEY = 'barcode-dict-v1';
+const VERSION = '1.2', BUILD = '2026-12-10', KEY = 'barcode-dict-v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -308,20 +308,22 @@ const SITUATIONS = ['ACR 입고', '문제처리', '재고조사', '로그인'];
 function seed() {
   const tabs = SITUATIONS.map(name => ({id: uid(), name}));
   const acr = tabs[0];
-  const mk = (name, value, tab) => ({id: uid(), name, value, type: '128', tab, hide: false, created: Date.now()});
+  const mk = (name, value, tab) => ({id: uid(), name, value, type: '128', tabs: [tab], hide: false, created: Date.now()});
   return {v: 2, tabs, items: [
     mk('2F ACR 진열 그룹 할당', 'CAOG-INC4-GKP-PUT-2', acr.id),
     mk('4F ACR 진열 그룹 할당', 'CAOG-INC4-GKP-PUT-1', acr.id),
     mk('ACR 오류 바코드', '14-ACRC3-1-1', acr.id)
   ], set: {}, cur: 'all'};
 }
+/* 바코드 하나가 여러 상황에 들어갈 수 있음: item.tabs = [상황 id…] (예전 item.tab 하나도 읽음) */
+const tabsOf = i => Array.isArray(i.tabs) ? i.tabs : (i.tab ? [i.tab] : []);
 /* v1(폴더식 기본 탭 ACR·노트북) → v2(상황 탭). 사용자가 넣은 바코드는 건드리지 않음 */
 function migrate(d) {
   if ((d.v || 1) >= 2) return d;
   const acr = d.tabs.find(t => t.name === 'ACR');
   if (acr) acr.name = 'ACR 입고';
   const nb = d.tabs.find(t => t.name === '노트북');
-  if (nb && !d.items.some(i => i.tab === nb.id)) d.tabs = d.tabs.filter(t => t !== nb);
+  if (nb && !d.items.some(i => tabsOf(i).includes(nb.id))) d.tabs = d.tabs.filter(t => t !== nb);
   const have = new Set(d.tabs.map(t => t.name));
   const add = SITUATIONS.filter(n => !have.has(n)).map(name => ({id: uid(), name}));
   // 상황 탭 순서대로 앞에, 그 밖의 탭은 뒤에
@@ -332,6 +334,8 @@ function migrate(d) {
 }
 function normalize(d) {
   d.set = Object.assign({defType: '128', debug: false}, d.set || {});
+  const ids = new Set(d.tabs.map(t => t.id));
+  d.items.forEach(i => { i.tabs = [...new Set(tabsOf(i))].filter(id => ids.has(id)); delete i.tab; });
   if (!d.cur) d.cur = 'all';
   if (d.cur !== 'all' && !d.tabs.some(t => t.id === d.cur)) d.cur = 'all';
   return d;
@@ -489,15 +493,15 @@ const tabName = id => { const t = db.tabs.find(t => t.id === id); return t ? t.n
 const itemById = id => db.items.find(x => x.id === id);
 function visible() {
   const q = query.trim().toLowerCase();
-  if (q) return db.items.filter(i => (i.name + ' ' + (i.hide ? '' : i.value) + ' ' + tabName(i.tab)).toLowerCase().includes(q));
-  return db.cur === 'all' ? db.items : db.items.filter(i => i.tab === db.cur);
+  if (q) return db.items.filter(i => (i.name + ' ' + (i.hide ? '' : i.value) + ' ' + i.tabs.map(tabName).join(' ')).toLowerCase().includes(q));
+  return db.cur === 'all' ? db.items : db.items.filter(i => i.tabs.includes(db.cur));
 }
 function renderTabs() {
-  const cnt = {}; db.items.forEach(i => { cnt[i.tab] = (cnt[i.tab] || 0) + 1; });
+  const cnt = {}; db.items.forEach(i => i.tabs.forEach(id => { cnt[id] = (cnt[id] || 0) + 1; }));
   const el = $('#tabs');
   el.innerHTML = `<button class="chip${db.cur === 'all' ? ' on' : ''}" data-tab="all">전체 <span class="n">${db.items.length}</span></button>` +
     db.tabs.map(t => `<button class="chip${db.cur === t.id ? ' on' : ''}" data-tab="${t.id}">${esc(t.name)} <span class="n">${cnt[t.id] || 0}</span></button>`).join('') +
-    `<button class="chip add" data-tab="+" aria-label="탭 추가">${ICON.plus}</button>`;
+    `<button class="chip add" data-tab="+" aria-label="상황 추가">${ICON.plus}</button>`;
   const on = el.querySelector('.on');
   if (on) { const l = on.offsetLeft - 16, r = on.offsetLeft + on.offsetWidth + 16; if (l < el.scrollLeft) el.scrollLeft = l; else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth; }
 }
@@ -516,7 +520,7 @@ function renderList() {
   }
   const showTag = db.cur === 'all' || query.trim();
   el.innerHTML = items.map(i => {
-    const tn = showTag && tabName(i.tab);
+    const tn = showTag && i.tabs.length ? tabName(i.tabs[0]) + (i.tabs.length > 1 ? ` 외 ${i.tabs.length - 1}` : '') : '';
     return `<article class="card" data-id="${i.id}">
       <div class="card-head"><h3>${esc(i.name || '이름 없음')}</h3>${tn ? `<span class="tag">${esc(tn)}</span>` : ''}<button class="icon" data-edit="${i.id}" aria-label="고치기">${ICON.edit}</button></div>
       <div class="code" data-view="${i.id}"><canvas></canvas>${valHTML(i)}</div></article>`;
@@ -595,7 +599,7 @@ function openViewer(id) {
 function renderViewer() {
   const it = vList[vIdx]; if (!it) return;
   $('#vName').textContent = it.name || '이름 없음';
-  $('#vTab').textContent = tabName(it.tab) || ' ';
+  $('#vTab').textContent = it.tabs.map(tabName).join(' · ') || ' ';
   const can128 = !!c128Values(it.value), t = vType || effType(it);
   $('#vType').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.disabled = b.dataset.t === '128' && !can128; });
   $('#vPos').textContent = `${vIdx + 1} / ${vList.length}`;
@@ -619,7 +623,7 @@ swipe($('#vStage'), stepViewer);
 let ed = null;
 function openEditor(id) {
   const it = id ? itemById(id) : null;
-  ed = it ? {...it} : {id: null, name: '', value: '', type: db.set.defType, tab: db.cur !== 'all' ? db.cur : '', hide: false};
+  ed = it ? {...it} : {id: null, name: '', value: '', type: db.set.defType, tabs: db.cur !== 'all' ? [db.cur] : [], hide: false};
   $('#edTitle').textContent = it ? '바코드 고치기' : '바코드 등록';
   $('#edValue').value = ed.value; $('#edName').value = ed.name;
   $('#edDelete').hidden = !it;
@@ -630,9 +634,9 @@ function openEditor(id) {
 }
 function renderEdType() { $('#edType').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === ed.type)); }
 function renderEdTabs() {
-  $('#edTabs').innerHTML = `<button class="chip${!ed.tab ? ' on' : ''}" data-t="">없음</button>` +
-    db.tabs.map(t => `<button class="chip${ed.tab === t.id ? ' on' : ''}" data-t="${t.id}">${esc(t.name)}</button>`).join('') +
-    `<button class="chip" data-t="+">${ICON.plus}새 탭</button>`;
+  $('#edTabs').innerHTML =
+    db.tabs.map(t => `<button class="chip${ed.tabs.includes(t.id) ? ' on' : ''}" data-t="${t.id}">${esc(t.name)}</button>`).join('') +
+    `<button class="chip" data-t="+">${ICON.plus}새 상황</button>`;
 }
 function paintEdPreview() {
   if (!ed) return;
@@ -648,15 +652,15 @@ $('#edType').addEventListener('click', e => { const b = e.target.closest('button
 $('#edHide').onclick = () => { ed.hide = !ed.hide; $('#edHide').classList.toggle('on', ed.hide); };
 $('#edTabs').addEventListener('click', e => {
   const b = e.target.closest('[data-t]'); if (!b) return;
-  if (b.dataset.t !== '+') { ed.tab = b.dataset.t; renderEdTabs(); return; }
+  if (b.dataset.t !== '+') { const id = b.dataset.t; ed.tabs = ed.tabs.includes(id) ? ed.tabs.filter(x => x !== id) : [...ed.tabs, id]; renderEdTabs(); return; }
   const inp = document.createElement('input');
-  inp.className = 'chip-inp'; inp.maxLength = 20; inp.placeholder = '탭 이름'; inp.enterKeyHint = 'done';
+  inp.className = 'chip-inp'; inp.maxLength = 20; inp.placeholder = '상황 이름'; inp.enterKeyHint = 'done';
   b.replaceWith(inp); inp.focus();
   let done = false;
   const commit = () => {
     if (done) return; done = true;
     const name = inp.value.trim();
-    if (name) { const t = {id: uid(), name}; db.tabs.push(t); ed.tab = t.id; save(); renderTabs(); }
+    if (name) { const t = {id: uid(), name}; db.tabs.push(t); ed.tabs = [...ed.tabs, t.id]; save(); renderTabs(); }
     renderEdTabs();
   };
   inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); commit(); } });
@@ -669,11 +673,12 @@ $('#edSave').onclick = () => {
   ed.name = $('#edName').value.trim() || (ed.hide ? '' : (value.length > 30 ? value.slice(0, 30) + '…' : value));
   if (ed.type === '128' && !c128Values(value)) { ed.type = 'qr'; }
   const dup = db.items.find(x => x.value === value && x.id !== ed.id);
+  ed.tabs = db.tabs.map(t => t.id).filter(id => ed.tabs.includes(id));  // 상황 순서대로
   if (ed.id) { const k = db.items.findIndex(x => x.id === ed.id); db.items[k] = {...db.items[k], ...ed}; }
   else db.items.push({...ed, id: uid(), created: Date.now()});
   const wasEdit = !!ed.id;
   save(); closeLayer(); renderAll();
-  toast(dup ? `같은 값이 이미 있어요: ${dup.name || '이름 없음'}` : (wasEdit ? '고쳤어요' : '등록했어요'));
+  toast(dup ? `같은 값이 이미 있어요: ${dup.name || '이름 없음'} · 상황은 여러 개 고를 수 있어요` : (wasEdit ? '고쳤어요' : '등록했어요'));
 };
 $('#edDelete').onclick = e => armed(e.currentTarget, '한 번 더 누르면 삭제', () => {
   db.items = db.items.filter(x => x.id !== ed.id); save(); closeLayer(); renderAll(); toast('지웠어요');
@@ -788,7 +793,7 @@ function openTabs(addNew) {
 }
 function renderTabRows() {
   const el = $('#tabRows');
-  if (!db.tabs.length) { el.innerHTML = '<p class="hint">아직 탭이 없어요. 아래 버튼으로 만들어 보세요.</p>'; return; }
+  if (!db.tabs.length) { el.innerHTML = '<p class="hint">아직 상황이 없어요. 아래 버튼으로 만들어 보세요.</p>'; return; }
   el.innerHTML = db.tabs.map((t, k) => `<div class="trow" data-id="${t.id}">
     <input class="inp" value="${esc(t.name)}" maxlength="20" enterkeyhint="done">
     <button class="icon" data-up${k === 0 ? ' disabled' : ''} aria-label="위로">${ICON.up}</button>
@@ -796,7 +801,7 @@ function renderTabRows() {
     <button class="icon" data-del aria-label="지우기">${ICON.trash}</button></div>`).join('');
 }
 function addTab() {
-  const t = {id: uid(), name: '새 탭'}; db.tabs.push(t); save(); renderTabRows(); renderTabs();
+  const t = {id: uid(), name: '새 상황'}; db.tabs.push(t); save(); renderTabRows(); renderTabs();
   const inp = $('#tabRows').querySelector(`[data-id="${t.id}"] input`); inp.focus(); inp.select();
 }
 $('#tabAdd').onclick = addTab;
@@ -818,7 +823,7 @@ $('#tabRows').addEventListener('click', e => {
   else if (e.target.closest('[data-down]') && k < db.tabs.length - 1) swap(k, k + 1);
   else if (e.target.closest('[data-del]')) armed(e.target.closest('[data-del]'), '삭제?', () => {
     const id = db.tabs[k].id;
-    db.tabs.splice(k, 1); db.items.forEach(i => { if (i.tab === id) i.tab = ''; });
+    db.tabs.splice(k, 1); db.items.forEach(i => { i.tabs = i.tabs.filter(x => x !== id); });
     if (db.cur === id) db.cur = 'all';
     save(); renderTabRows(); renderAll();
   });
@@ -861,7 +866,7 @@ function parseBackup(text) {
   const ids = new Set(tabs.map(t => t.id));
   const items = d.items.filter(i => i && typeof i.value === 'string' && i.value).map(i => ({
     id: String(i.id || uid()), name: String(i.name || ''), value: i.value,
-    type: i.type === 'qr' ? 'qr' : '128', tab: ids.has(i.tab) ? i.tab : '', hide: !!i.hide, created: i.created || Date.now()
+    type: i.type === 'qr' ? 'qr' : '128', tabs: tabsOf(i).filter(id => ids.has(id)), hide: !!i.hide, created: i.created || Date.now()
   }));
   return {tabs, items};
 }
@@ -869,7 +874,7 @@ $('#bkRestore').onclick = e => {
   let parsed;
   try { parsed = parseBackup($('#bkText').value); } catch (err) { toast('백업 내용을 읽지 못했어요'); return; }
   armed(e.currentTarget, `${parsed.items.length}개로 바꿀까요? 한 번 더`, () => {
-    db.tabs = parsed.tabs; db.items = parsed.items; db.cur = 'all'; save(); renderAll();
+    db.tabs = parsed.tabs; db.items = parsed.items; db.cur = 'all'; normalize(db); save(); renderAll();
     $('#bkText').value = ''; $('#restoreBox').hidden = true; toast(`${parsed.items.length}개를 복원했어요`);
   });
 };
@@ -883,7 +888,7 @@ $('#devSeed').onclick = () => {
   const t = {id: uid(), name: '테스트'}; db.tabs.push(t);
   [['토트 번호', 'TT-0042-118'], ['WHKR 상품', 'WHKR00123456789'], ['숫자만 긴 값', '8801234567890123'], ['긴 값', 'CAOG-INC4-GKP-PUT-ZONE-A-0001'],
    ['QR 예시', 'https://example.com/abc', 'qr'], ['한글 값', '인천4센터 2층 적재구역', 'qr'], ['가린 값', 'Secret!@#123', '128', true], ['짧은 값', 'A1']]
-    .forEach(([name, value, type = '128', hide = false]) => db.items.push({id: uid(), name, value, type, tab: t.id, hide, created: Date.now()}));
+    .forEach(([name, value, type = '128', hide = false]) => db.items.push({id: uid(), name, value, type, tabs: [t.id], hide, created: Date.now()}));
   save(); renderAll(); toast('테스트 데이터를 넣었어요');
 };
 $('#devClear').onclick = e => armed(e.currentTarget, '정말 다 지울까요? 한 번 더', () => {
@@ -897,7 +902,7 @@ $('#btnSettings').innerHTML = ICON.gear;
 $('#btnAdd').innerHTML = ICON.plus + '바코드 등록';
 $('#edScan').innerHTML = ICON.scan + '스캔';
 $('#scanPhoto').innerHTML = ICON.camera + '사진으로 읽기';
-$('#tabAdd').innerHTML = ICON.plus + '새 탭 추가';
+$('#tabAdd').innerHTML = ICON.plus + '새 상황 추가';
 $('#setTabsArrow').innerHTML = ICON.right;
 $('#vPrev').innerHTML = ICON.left; $('#vNext').innerHTML = ICON.right;
 document.querySelectorAll('[data-close]').forEach(b => { b.innerHTML = ICON.x; });
