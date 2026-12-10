@@ -1,7 +1,7 @@
 {
-  "name": "바코드 사전",
-  "short_name": "바코드 사전",
-  "description": "자주 쓰는 바코드를 용도별로 모아 띄우는 현장용 앱",
+  "name": "바코드 지갑",
+  "short_name": "바코드 지갑",
+  "description": "현장에서 필요한 바코드를 상황별로 띄우는 앱",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
