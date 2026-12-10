@@ -50,7 +50,10 @@ svg{display:block}
 .chip svg{width:16px;height:16px}
 
 /* 목록 */
-.list{padding:2px 16px calc(100px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.list{padding:2px 16px calc(100px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;min-height:calc(100dvh - 58px - env(safe-area-inset-top))}
+/* 옆으로 밀어 탭 넘기기: 세로 스크롤·확대는 브라우저가, 가로 밀기는 페이지가 맡음 (밀 때 목록이 화면 밖으로 삐져나가도 가로 스크롤 안 생기게) */
+body{overflow-x:clip}
+.list{touch-action:pan-y pinch-zoom}
 .card{background:var(--sf);border-radius:16px;padding:8px}
 .card-head{display:flex;align-items:center;gap:6px;margin:0 0 6px 6px;min-height:34px}
 .card-head h3{flex:1;margin:0;font-size:17px;font-weight:700;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
@@ -288,7 +291,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 <script>
 (() => {
 'use strict';
-const VERSION = '1.4', BUILD = '2026-12-11', KEY = 'barcode-dict-v1';
+const VERSION = '1.5', BUILD = '2026-12-11', KEY = 'barcode-dict-v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -644,7 +647,7 @@ $('#tabs').addEventListener('click', e => {
   db.cur = c.dataset.tab; save(); renderAll(); window.scrollTo(0, 0);
 });
 
-/* 좌우로 밀어 탭 이동 */
+/* 좌우로 밀기 (크게 보기에서 앞뒤 바코드 넘길 때) */
 function swipe(el, fn) {
   let sx = 0, sy = 0, st = 0;
   el.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, {passive: true});
@@ -653,11 +656,78 @@ function swipe(el, fn) {
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && Date.now() - st < 700) fn(dx < 0 ? 1 : -1);
   }, {passive: true});
 }
-swipe($('#list'), d => {
-  if (query.trim()) return;
-  const ids = ['all', ...db.tabs.map(t => t.id)], k = ids.indexOf(db.cur) + d;
-  if (k < 0 || k >= ids.length) return;
-  db.cur = ids[k]; save(); renderAll(); window.scrollTo(0, 0);
+
+/* ── 옆으로 밀어 탭 넘기기 (오늘 식단과 같은 방식) ──
+   목록이 손가락을 따라 움직이고, 충분히 밀었거나 빠르게 튕기면 옆 탭으로 넘어감.
+   바코드 위든 빈 곳이든 바코드가 없는 탭이든 화면 어디서나 먹음 (위 탭 줄·아래 막대·열린 화면은 빼고).
+   왼쪽으로 밀면 다음 탭, 오른쪽으로 밀면 이전 탭. 맨 끝이면 뻑뻑하게 살짝 밀렸다 제자리. */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const tabIds = () => ['all', ...db.tabs.map(t => t.id)];
+function canTab(dir) {
+  if (query.trim()) return false;
+  const k = tabIds().indexOf(db.cur) + dir;
+  return k >= 0 && k < tabIds().length;
+}
+function stepTab(dir) {
+  if (!canTab(dir)) return false;
+  const ids = tabIds();
+  db.cur = ids[ids.indexOf(db.cur) + dir]; save(); renderAll(); window.scrollTo(0, 0);
+  buzz(8); slideIn(dir);
+  return true;
+}
+const listEl = $('#list');
+function setSlide(x, op, anim) {
+  listEl.style.transition = anim ? 'transform .22s cubic-bezier(.2,.8,.2,1), opacity .18s ease-out' : 'none';
+  listEl.style.transform = x ? `translateX(${x}px)` : '';
+  listEl.style.opacity = op == null ? '' : String(op);
+}
+// 새 탭 목록이 민 방향 반대편에서 미끄러져 들어옴
+function slideIn(dir) {
+  if (reduceMotion.matches) return setSlide(0);
+  setSlide(dir * 40, 0);
+  listEl.offsetWidth;
+  setSlide(0, null, true);
+}
+let tsx = 0, tsy = 0, tst = 0, tdx = 0, tmode = '';   // tmode: '' 판단 전, 'x' 가로 밀기, 'y' 세로 스크롤·무시
+document.addEventListener('touchstart', e => {
+  tmode = 'y';
+  if (e.touches.length !== 1 || stack.length || query.trim()) return;
+  if (e.target.closest('.top, .bar, .layer, .toast')) return;   // 탭 줄은 자체 가로 스크롤, 아래 막대·열린 화면은 제외
+  const t = e.touches[0];
+  tsx = t.clientX; tsy = t.clientY; tst = e.timeStamp; tdx = 0; tmode = '';
+}, {passive: true});
+document.addEventListener('touchmove', e => {
+  if (tmode === 'y') return;
+  if (e.touches.length !== 1) { tmode === 'x' ? cancelSlide() : (tmode = 'y'); return; }
+  const t = e.touches[0], x = t.clientX - tsx, y = t.clientY - tsy;
+  if (!tmode) {
+    if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+    tmode = Math.abs(x) > Math.abs(y) * 1.3 ? 'x' : 'y';
+    if (tmode === 'y') return;
+  }
+  if (e.cancelable) e.preventDefault();
+  tdx = x;
+  if (reduceMotion.matches) return;
+  const shown = canTab(tdx < 0 ? 1 : -1) ? tdx * 0.6 : tdx * 0.2;   // 더 갈 탭이 없으면 뻑뻑하게
+  setSlide(shown, 1 - Math.min(Math.abs(shown) / 320, 0.35));
+}, {passive: false});
+function cancelSlide() { tmode = 'y'; setSlide(0, null, !reduceMotion.matches); }
+function releaseSlide(e, cancel) {
+  const was = tmode; tmode = '';
+  if (was !== 'x') return;
+  const speed = Math.abs(tdx) / Math.max(e.timeStamp - tst, 1);   // px/ms
+  const far = Math.abs(tdx) > 70 || (Math.abs(tdx) > 30 && speed > 0.3);
+  if (!cancel && far && stepTab(tdx < 0 ? 1 : -1)) return;
+  setSlide(0, null, !reduceMotion.matches);
+}
+document.addEventListener('touchend', e => releaseSlide(e));
+document.addEventListener('touchcancel', e => releaseSlide(e, true));
+// 노트북에선 방향키로 (크게 보기·입력 중일 땐 빼고)
+document.addEventListener('keydown', e => {
+  if (stack.length || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.target.closest && e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key === 'ArrowRight' && stepTab(1)) e.preventDefault();
+  else if (e.key === 'ArrowLeft' && stepTab(-1)) e.preventDefault();
 });
 
 /* 검색 */
