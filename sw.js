@@ -1,7 +1,7 @@
 // 바코드 지갑 서비스 워커
 // 화면(index.html): 네트워크 우선, 1.5초 안에 안 오면 저장본
 // 나머지 파일(글꼴·아이콘 등): 저장본 우선
-const CACHE = 'barcode-dict-v1.6';
+const CACHE = 'barcode-dict-v1.7';
 const CORE = ['./', 'index.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'icons/apple-touch-icon.png', 'icons/favicon-32.png',

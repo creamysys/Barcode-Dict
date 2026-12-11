@@ -6,7 +6,7 @@
 ## 파일 구성
 - `index.html` — 앱 전체 (Code128·QR 생성 내장, 외부 라이브러리 없음)
 - `manifest.webmanifest`, `sw.js` — 설치형 웹앱·오프라인 동작
-- `icons/` — 앱 아이콘 (192·512·maskable·apple-touch·favicon)
+- `icons/` — 앱 아이콘 (192·512·maskable·apple-touch·favicon). `python3 scripts/build-icons.py`로 다시 만듦 (그림 크기 비율은 스크립트 안에서 조정)
 - `font/` — Pretendard GOV Variable (외부 CDN 안 씀)
 
 ## 배포
