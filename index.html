@@ -291,7 +291,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 <script>
 (() => {
 'use strict';
-const VERSION = '1.7', BUILD = '2026-12-12', KEY = 'barcode-dict-v1';
+const VERSION = '1.8', BUILD = '2026-12-12', KEY = 'barcode-dict-v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -456,9 +456,15 @@ function qrMatrix(s) {
   try { const q = qrcode(0, 'M'); q.addData(s, 'Byte'); q.make(); return q; } catch (e) { return null; }
 }
 
-/* ── 그리기: 기기 화소에 딱 맞춰 정수 배율로 ── */
+/* ── 그리기: 기기 화소에 딱 맞춰 정수 배율로 ──
+   v1.8: 앱을 내리거나 화면을 껐다 오면 안드로이드 크롬이 GPU 그림판 내용을 비워 바코드가 빈 칸이 됨 (만능 스캐너 v7.40과 같은 문제)
+   → 모든 바코드 그림판을 CPU 그림판(willReadFrequently)으로 만들어 안 지워지게 하고, 돌아올 때·그림판이 되살아날 때 다시 그림(redrawAll) */
+function ctx2d(cv) {
+  if (!cv._cpu) { cv._cpu = 1; cv.addEventListener('contextrestored', () => redrawAll()); }
+  return cv.getContext('2d', {willReadFrequently: true});
+}
 function paint(cv, value, type, maxW, maxH) {
-  const dpr = window.devicePixelRatio || 1, ctx = cv.getContext('2d');
+  const dpr = window.devicePixelRatio || 1, ctx = ctx2d(cv);
   if (type === '128') {
     const bits = c128Bits(value); if (!bits) return false;
     const total = bits.length + 20;
@@ -485,7 +491,7 @@ function paint(cv, value, type, maxW, maxH) {
 const effType = it => (it.type === '128' && c128Values(it.value)) ? '128' : 'qr';
 /* 원본 모듈 그대로 그리기. 1D(h=1)는 세로로 늘리고, 2D는 정사각 */
 function paintRaw(cv, r, maxW, maxH) {
-  const dpr = window.devicePixelRatio || 1, ctx = cv.getContext('2d'), q = r.q;
+  const dpr = window.devicePixelRatio || 1, ctx = ctx2d(cv), q = r.q;
   const tw = r.w + q * 2, th = r.h > 1 ? r.h + q * 2 : 0;
   const m = Math.max(1, Math.floor((r.h > 1 ? Math.min(maxW, maxH) : maxW) * dpr / (r.h > 1 ? Math.max(tw, th) : tw)));
   const W = tw * m, H = r.h > 1 ? th * m : Math.max(1, Math.round(maxH * dpr));
@@ -768,6 +774,7 @@ async function keepAwake(on) {
   } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') redrawAll();
   if (document.visibilityState === 'visible' && $('#viewer').classList.contains('open')) keepAwake(true);
   if (document.visibilityState === 'hidden' && scanning) stopScan();
 });
@@ -1129,11 +1136,12 @@ $('#ver').textContent = `바코드 지갑 v${VERSION} · ${BUILD}`;
 $('#btnAdd').onclick = () => openEditor(null);
 $('#btnSettings').onclick = openSettings;
 
+function redrawAll() {   // 지금 보이는 바코드를 모두 다시 그림 (화면 크기 바뀜·앱으로 돌아옴·그림판 되살아남)
+  try { paintList(); if ($('#viewer').classList.contains('open')) renderViewer(); if ($('#editor').classList.contains('open')) paintEdPreview(); } catch (e) {}
+}
 let rzT = 0;
-window.addEventListener('resize', () => {
-  clearTimeout(rzT);
-  rzT = setTimeout(() => { paintList(); if ($('#viewer').classList.contains('open')) renderViewer(); if ($('#editor').classList.contains('open')) paintEdPreview(); }, 120);
-});
+window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(redrawAll, 120); });
+window.addEventListener('pageshow', e => { if (e.persisted) redrawAll(); });
 renderAll();
 })();
 </script>
